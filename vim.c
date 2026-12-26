@@ -111,6 +111,7 @@ static void handle_command(Editor *editor){
 }
 
 void run_editor(Editor *editor){
+    clear_screen();
     while (editor->running){
         if (editor->mode == COMMAND_MODE){
             handle_command(editor);

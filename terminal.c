@@ -24,9 +24,9 @@ static void scroll_view(Editor *editor){
 
 void draw_screen(Editor *editor){
     const FileBuffer *buf = editor->state.buffer;
-
     scroll_view(editor);
-    clear_screen();
+    move_cursor(1, 1);
+    printf("\033[K");
     move_cursor(1, 45);
     printf("--MiniVim--");
 
@@ -44,6 +44,7 @@ void draw_screen(Editor *editor){
         } else {
             printf("\033[1;34m~\033[0m");
         }
+        printf("\033[K");
     }
 
     draw_status_bar(editor);
