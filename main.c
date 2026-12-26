@@ -22,7 +22,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    init_editor(&editor, argv[1]);
+    init_editor(&editor);
     run_editor(&editor);
     close_editor(&editor);
     editor_free(&editor.state);
