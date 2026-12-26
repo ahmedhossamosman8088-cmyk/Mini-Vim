@@ -34,8 +34,8 @@ static Position cursor_of(const EditorState *st){
 static void undo_or_redo(Editor *editor, int undo){
     EditorState *st = &editor->state;
     Position p = cursor_of(st);
-    int done = undo ? history_undo(st->history, st->buffer, &p)
-                    : history_redo(st->history, st->buffer, &p);
+    int done = undo ? history_undo(st->history, st->buffer, &p):
+     history_redo(st->history, st->buffer, &p);
 
     if (!done){
         snprintf(editor->message, sizeof(editor->message), "%s",
@@ -120,8 +120,12 @@ static void handle_insert(Editor *editor, int key){
         editor_insert_newline(st);
     else if (key == VIM_KEY_BACKSPACE)
         editor_delete_char(st);
-    else if (key >= 32 && key <= 126)
-        editor_insert_char(st, (char)key);
+    else if (key >= 32 && key <= 126){
+       
+    if (st->col >= 99 && st->buffer->lines[st->row][st->col] == '\0')
+        editor_insert_newline(st);
+    editor_insert_char(st, (char)key);
+    }
 }
 
 static int write_file(Editor *editor){
