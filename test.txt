@@ -1,2 +1,2 @@
-hello mini vim 
+hello mini-vim
 second line
