@@ -1,5 +1,6 @@
 #ifndef VIM_H
 #define VIM_H
+#include "file.h"
 
 #include <stdbool.h>
 
@@ -26,6 +27,5 @@ typedef struct {
 
 void init_editor(Editor *editor);
 void run_editor(Editor *editor);
-void close_editor(Editor *editor);
 
 #endif

@@ -11,13 +11,14 @@ int main(int argc, char *argv[]) {
         printf("Usage: ./minivim <filename>\n");
         return 1;
     }
-    editor_init(&editor);
 
-    FileBuffer buffer = {0};
-if (!load_file(argv[1], &buffer)) {
-    printf("Failed to open file: %s\n", argv[1]);
-    return 1;
-}
+   FileBuffer buffer = {0};
+    if (!load_file(argv[1], &buffer)) {
+        printf("Failed to open file: %s\n", argv[1]);
+        return 1;
+    }
+
+    init_editor(&editor);
     run_editor(&editor);
     free_file(&buffer);
     return 0;
