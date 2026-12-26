@@ -2,14 +2,32 @@
 #include <stdlib.h>
 #include <string.h>
 
-void editor_init(EditorState *ed, FileBuffer *buf) {
+int editor_init(EditorState *ed, FileBuffer *buf) {
     if (!ed) {
-        return;
+        return 0;
     }
 
     ed->buffer = buf;
     ed->row = 0;
     ed->col = 0;
+    ed->history = history_create();
+    return ed->history != NULL;
+}
+
+void editor_free(EditorState *ed) {
+    history_destroy(ed->history);
+}
+
+int editor_open_line(EditorState *ed, size_t row) {
+    char *empty_line = calloc(1, 1);
+    Position at = { row, 0 };
+
+    if (!history_insert_line(ed->history, ed->buffer, at, empty_line)) {
+        return 0;
+    }
+    ed->row = row;
+    ed->col = 0;
+    return 1;
 }
 
 int editor_insert_char(EditorState *ed, char c) {
@@ -19,24 +37,8 @@ int editor_insert_char(EditorState *ed, char c) {
 
     FileBuffer *buf = ed->buffer;
 
-    if (buf->count == 0) {
-        char **new_lines = realloc(buf->lines, sizeof(char *));
-        if (!new_lines) {
-            return 0;
-        }
-        buf->lines = new_lines;
-
-        char *empty_line = malloc(1);
-        if (!empty_line) {
-            return 0;
-        }
-        empty_line[0] = '\0';
-
-        buf->lines[0] = empty_line;
-        buf->count = 1;
-        buf->capacity = 1;
-        ed->row = 0;
-        ed->col = 0;
+    if (buf->count == 0 && !editor_open_line(ed, 0)) {
+        return 0;
     }
 
     if (ed->row >= buf->count) {
@@ -48,6 +50,11 @@ int editor_insert_char(EditorState *ed, char c) {
 
     if (ed->col > len) {
         ed->col = len;
+    }
+
+    Position at = { ed->row, ed->col };
+    if (!history_save_line(ed->history, buf, at)) {
+        return 0;
     }
 
     char *resized = realloc(line, len + 2);
@@ -84,6 +91,10 @@ int editor_delete_char(EditorState *ed) {
     }
 
     if (ed->col > 0) {
+        Position at = { ed->row, ed->col };
+        if (!history_save_line(ed->history, buf, at)) {
+            return 0;
+        }
         memmove(line + ed->col - 1, line + ed->col, len - ed->col + 1);
         char *shrunk = realloc(line, len);
         buf->lines[ed->row] = shrunk ? shrunk : line;
@@ -99,6 +110,11 @@ int editor_delete_char(EditorState *ed) {
     char *prev_line = buf->lines[prev_row];
     size_t prev_len = strlen(prev_line);
 
+    Position above = { prev_row, prev_len };
+    if (!history_save_line(ed->history, buf, above)) {
+        return 0;
+    }
+
     char *merged = realloc(prev_line, prev_len + len + 1);
     if (!merged) {
         return 0;
@@ -107,21 +123,9 @@ int editor_delete_char(EditorState *ed) {
     memcpy(merged + prev_len, line, len + 1);
     buf->lines[prev_row] = merged;
 
-    free(line);
-
-    for (size_t i = ed->row; i + 1 < buf->count; i++) {
-        buf->lines[i] = buf->lines[i + 1];
-    }
-
-    buf->count--;
-    buf->lines[buf->count] = NULL;
-
-    if (buf->count > 0) {
-        char **shrunk_lines = realloc(buf->lines, buf->count * sizeof(char *));
-        if (shrunk_lines) {
-            buf->lines = shrunk_lines;
-            buf->capacity = buf->count;
-        }
+    Position current = { ed->row, 0 };
+    if (!history_delete_line(ed->history, buf, current)) {
+        return 0;
     }
 
     ed->row = prev_row;
@@ -136,30 +140,8 @@ int editor_insert_newline(EditorState *ed) {
 
     FileBuffer *buf = ed->buffer;
 
-    if (buf->count == 0) {
-        char **new_lines = realloc(buf->lines, sizeof(char *) * 2);
-        if (!new_lines) {
-            return 0;
-        }
-        buf->lines = new_lines;
-        buf->capacity = 2;
-
-        char *first = malloc(1);
-        char *second = malloc(1);
-        if (!first || !second) {
-            free(first);
-            free(second);
-            return 0;
-        }
-        first[0] = '\0';
-        second[0] = '\0';
-
-        buf->lines[0] = first;
-        buf->lines[1] = second;
-        buf->count = 2;
-        ed->row = 1;
-        ed->col = 0;
-        return 1;
+    if (buf->count == 0 && !editor_open_line(ed, 0)) {
+        return 0;
     }
 
     if (ed->row >= buf->count) {
@@ -179,34 +161,18 @@ int editor_insert_newline(EditorState *ed) {
     }
     memcpy(right_part, line + ed->col, right_len + 1);
 
+    Position at = { ed->row, ed->col };
+    Position next = { ed->row + 1, 0 };
+    if (!history_insert_line(ed->history, buf, next, right_part)
+        || !history_save_line(ed->history, buf, at)) {
+        return 0;
+    }
+
     line[ed->col] = '\0';
     char *shrunk = realloc(line, ed->col + 1);
     buf->lines[ed->row] = shrunk ? shrunk : line;
 
-    size_t new_count = buf->count + 1;
-    if (new_count > buf->capacity) {
-        size_t new_cap = buf->capacity > 0 ? buf->capacity * 2 : 2;
-        while (new_cap < new_count) {
-            new_cap *= 2;
-        }
-        char **new_lines = realloc(buf->lines, new_cap * sizeof(char *));
-        if (!new_lines) {
-            free(right_part);
-            return 0;
-        }
-        buf->lines = new_lines;
-        buf->capacity = new_cap;
-    }
-
-    size_t insert_row = ed->row + 1;
-    for (size_t i = buf->count; i > insert_row; i--) {
-        buf->lines[i] = buf->lines[i - 1];
-    }
-
-    buf->lines[insert_row] = right_part;
-    buf->count = new_count;
-
-    ed->row = insert_row;
+    ed->row = next.row;
     ed->col = 0;
     return 1;
 }
@@ -241,4 +207,29 @@ void editor_move_cursor(EditorState *ed, int drow, int dcol) {
         target_col = (long long)line_len;
     }
     ed->col = (size_t)target_col;
+}
+
+int editor_delete_at_cursor(EditorState *ed) {
+    if (ed->row >= ed->buffer->count
+        || ed->col >= strlen(ed->buffer->lines[ed->row])) {
+        return 1;
+    }
+    ed->col++;
+    return editor_delete_char(ed);
+}
+
+int editor_delete_line(EditorState *ed) {
+    if (ed->buffer->count == 0) {
+        return 1;
+    }
+    Position at = { ed->row, ed->col };
+    if (!history_delete_line(ed->history, ed->buffer, at)) {
+        return 0;
+    }
+    if (ed->row > 0 && ed->row >= ed->buffer->count) {
+        ed->row--;
+    }
+    ed->col = ed->buffer->count
+              ? strspn(ed->buffer->lines[ed->row], " \t") : 0;
+    return 1;
 }

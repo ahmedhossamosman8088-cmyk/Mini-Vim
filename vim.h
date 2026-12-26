@@ -21,10 +21,11 @@ typedef struct {
     EditorMode mode;
     size_t top_row;
     size_t left_col;
+    size_t want_col;      
+    bool pending_d;       
     char filename[256];
     char message[256];
     bool running;
-    bool modified;
 } Editor;
 
 void init_editor(Editor *editor);

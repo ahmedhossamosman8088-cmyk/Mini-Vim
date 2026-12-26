@@ -18,7 +18,7 @@ void history_destroy(History *h);
 void history_begin(History *h, Position cursor);
 void history_end(History *h);
 
-int history_replace_line(History *h, FileBuffer *buf, Position at, char *text);
+int history_save_line(History *h, const FileBuffer *buf, Position at);
 int history_insert_line(History *h, FileBuffer *buf, Position at, char *text);
 int history_delete_line(History *h, FileBuffer *buf, Position at);
 

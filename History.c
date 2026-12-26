@@ -67,7 +67,7 @@ void history_begin(History *h, Position cursor){
 
 void history_end(History *h){
     if (h->current.count == 0)
-        return;                           /* nothing changed */
+        return;                           
     h->current.rev_before = h->revision;
     h->current.rev_after = h->revision = ++h->last_revision;
     stack_push(&h->undo, h->current);
@@ -95,22 +95,20 @@ static void commit_op(History *h, OpType type, Position at, char *text){
     c->ops[c->count++] = (Op){ type, at.row, text };
 }
 
-int history_replace_line(History *h, FileBuffer *buf, Position at, char *text){
-    if (!text)
-        return 0;
+int history_save_line(History *h, const FileBuffer *buf, Position at){
     Change *c = &h->current;
-    /* Typing on the same line: the original is already saved. */
     if (c->count > 0 && c->ops[c->count - 1].row == at.row
-        && c->ops[c->count - 1].type != OP_DELETE) {
-        free(buf->lines[at.row]);
-    } else {
-        if (!reserve_op(h)) {
-            free(text);
-            return 0;
-        }
-        commit_op(h, OP_REPLACE, at, buf->lines[at.row]);
+        && c->ops[c->count - 1].type != OP_DELETE)
+        return 1;
+
+    size_t len = strlen(buf->lines[at.row]);
+    char *copy = malloc(len + 1);
+    if (!copy || !reserve_op(h)) {
+        free(copy);
+        return 0;
     }
-    buf->lines[at.row] = text;
+    memcpy(copy, buf->lines[at.row], len + 1);
+    commit_op(h, OP_REPLACE, at, copy);
     return 1;
 }
 

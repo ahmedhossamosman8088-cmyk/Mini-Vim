@@ -39,7 +39,8 @@ void draw_screen(Editor *editor){
             size_t len = strlen(line);
             for (size_t c = editor->left_col;
                  c < len && c < editor->left_col + SCREEN_COLS; c++) {
-                putchar(line[c] == '\t' ? ' ' : line[c]);
+                unsigned char ch = (unsigned char)line[c];
+                putchar(ch == '\t' ? ' ' : (ch < 32 || ch > 126) ? '?' : ch);
             }
         } else {
             printf("\033[1;34m~\033[0m");
@@ -62,7 +63,9 @@ void draw_status_bar(Editor *editor){
     else if (editor->mode == COMMAND_MODE)
         printf("-- COMMAND MODE --");
 
-    printf(" | %s%s", editor->filename, editor->modified ? " [+]" : "");
+    printf(" | %zu,%zu", editor->state.row + 1, editor->state.col + 1);
+    printf(" | %.30s%s", editor->filename,
+           history_is_modified(editor->state.history) ? " [+]" : "");
 
     if (editor->message[0] != '\0')
         printf(" | %s", editor->message);
