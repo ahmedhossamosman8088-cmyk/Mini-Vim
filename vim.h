@@ -1,6 +1,7 @@
 #ifndef VIM_H
 #define VIM_H
 #include "file.h"
+#include "editor.h"
 
 #include <stdbool.h>
 
@@ -16,16 +17,18 @@ typedef struct {
 } Cursor;
 
 typedef struct {
-    Cursor cursor;
+    EditorState state;
     EditorMode mode;
-    char **lines;
-    int num_lines;
+    size_t top_row;
+    size_t left_col;
     char filename[256];
+    char message[256];
     bool running;
     bool modified;
 } Editor;
 
 void init_editor(Editor *editor);
 void run_editor(Editor *editor);
+void close_editor(Editor *editor);
 
 #endif

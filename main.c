@@ -19,7 +19,10 @@ int main(int argc, char *argv[]) {
     }
 
     init_editor(&editor);
+    editor_init(&editor.state, &buffer);
+    snprintf(editor.filename, sizeof(editor.filename), "%s", argv[1]);
     run_editor(&editor);
+    close_editor(&editor);
     free_file(&buffer);
     return 0;
 }
