@@ -5,18 +5,20 @@
 #include "file.h"
 
 int main(int argc, char *argv[]) {
-    Editor editor;
+    Editor editor = {0};
 
     if (argc < 2) {
         printf("Usage: ./minivim <filename>\n");
         return 1;
     }
-    init_editor(&editor);
-    if(!open_file(&editor, argv[1])) {
-        close_editor(&editor);
-        return 1;
-    }
+    editor_init(&editor);
+
+    FileBuffer buffer = {0};
+if (!load_file(argv[1], &buffer)) {
+    printf("Failed to open file: %s\n", argv[1]);
+    return 1;
+}
     run_editor(&editor);
-    close_editor(&editor);
+    free_file(&buffer);
     return 0;
 }
