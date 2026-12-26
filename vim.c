@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <stdbool.h>
 #include "vim.h"
 #include "terminal.h"
 #include "vim_io.h"
@@ -54,6 +55,18 @@ static void move_vertical(Editor *editor, int step){
 
 static void handle_normal(Editor *editor, int key){
     EditorState *st = &editor->state;
+    static bool pending_g = false;
+
+    if (pending_g){
+        pending_g = false;
+        if (key != 'g')
+            return;
+        st->row = 0;
+        st->col = 0;
+        clamp_cursor(editor);
+        editor->want_col = st->col;
+        return;
+    }
 
     if (editor->pending_d){
         editor->pending_d = false;
@@ -63,9 +76,23 @@ static void handle_normal(Editor *editor, int key){
         editor_delete_line(st);
         history_end(st->history);
     }
+    else if (key == 'g'){
+        pending_g = true;
+        return;
+    }
     else if (key == 'd'){
         editor->pending_d = true;
         return;
+    }
+    else if (key == '0')
+        st->col = 0;
+    else if (key == '$')
+        st->col = (st->buffer->count > 0) ? strlen(st->buffer->lines[st->row]) : 0;
+    else if (key == 'G'){
+        if (st->buffer->count > 0){
+            st->row = st->buffer->count - 1;
+            st->col = 0;
+        }
     }
     else if (key == 'j' || key == 'k'){
         move_vertical(editor, key == 'j' ? 1 : -1);
