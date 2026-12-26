@@ -23,6 +23,7 @@ int main(int argc, char *argv[])
     }
 
     init_editor(&editor);
+    snprintf(editor.filename, sizeof(editor.filename), "%s", argv[1]);
     run_editor(&editor);
     close_editor(&editor);
     editor_free(&editor.state);
